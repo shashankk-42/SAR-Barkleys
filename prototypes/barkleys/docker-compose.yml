@@ -1,0 +1,108 @@
+##############################################
+# SAR Narrative Generator - Docker Compose
+#
+# Services:
+#   1. api      - FastAPI backend (port 8000)
+#   2. frontend - Streamlit UI (port 8501)
+#   3. db       - PostgreSQL (port 5432)
+#   4. ollama   - Local LLM server (port 11434)
+#
+# Usage:
+#   docker-compose up -d
+#   docker-compose up -d api frontend  (without Ollama)
+##############################################
+
+version: "3.9"
+
+services:
+  # ── PostgreSQL Database ──
+  db:
+    image: postgres:16-alpine
+    container_name: sar-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sar_db
+      POSTGRES_USER: sar_user
+      POSTGRES_PASSWORD: sar_secure_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sar_user -d sar_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── FastAPI Backend ──
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sar-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://sar_user:sar_secure_password@db:5432/sar_db
+      - LLM_PROVIDER=ollama
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - OLLAMA_MODEL=llama3.1:8b
+      - EMBEDDING_PROVIDER=local
+      - EMBEDDING_MODEL=all-MiniLM-L6-v2
+      - SECRET_KEY=change-this-in-production-use-openssl-rand
+      - APP_ENV=production
+      - CHROMA_PERSIST_DIR=/app/chroma_db
+    volumes:
+      - chromadb_data:/app/chroma_db
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      uvicorn api.main:app
+      --host 0.0.0.0
+      --port 8000
+      --workers 4
+
+  # ── Streamlit Frontend ──
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sar-frontend
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    environment:
+      - API_BASE=http://api:8000
+    depends_on:
+      - api
+    command: >
+      streamlit run frontend/app.py
+      --server.port 8501
+      --server.address 0.0.0.0
+      --server.headless true
+
+  # ── Ollama LLM Server (Optional) ──
+  ollama:
+    image: ollama/ollama:latest
+    container_name: sar-ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          memory: 8G
+    # Pull model on first start:
+    # docker exec sar-ollama ollama pull llama3.1:8b
+
+volumes:
+  pgdata:
+    driver: local
+  chromadb_data:
+    driver: local
+  ollama_models:
+    driver: local

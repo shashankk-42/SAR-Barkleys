@@ -1,0 +1,42 @@
+# Dependencies
+**/node_modules/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+
+# Build outputs
+**/dist/
+**/build/
+
+# Environment files
+**/.env
+!**/.env.example
+
+# Database files
+**/*.db
+**/*.db-shm
+**/*.db-wal
+*.db
+*.db-shm
+*.db-wal
+
+# Large media files
+**/*.mp4
+**/*.zip
+*.mp4
+*.zip
+
+# ChromaDB data
+**/chroma_db/
+chroma_db/
+
+# Large images
+**/*.jpeg
+*.jpeg
+
+# SAR meet folder
+**/sar_meet/
+sar_meet/
+
+# Frontend zips
+frontend.zip
